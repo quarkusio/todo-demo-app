@@ -3,25 +3,26 @@ package io.quarkus.sample.audit;
 import io.quarkus.logging.Log;
 import io.quarkus.sample.Todo;
 import io.quarkus.vertx.ConsumeEvent;
-import io.vertx.core.impl.ConcurrentHashSet;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.websocket.OnOpen;
 import jakarta.websocket.Session;
 import jakarta.websocket.server.ServerEndpoint;
-import java.util.Set;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @ServerEndpoint(value = "/audit", encoders = AuditLogEncoder.class, decoders = AuditLogEncoder.class)
 @ApplicationScoped
 public class AuditLogSocket {
 
-    Set<Session> sessions = new ConcurrentHashSet<>();
+    Map<Session, Session> sessions = new ConcurrentHashMap<>();
     
     public record AuditLogEntry(AuditType type, Todo todo) {
     }
     
     @OnOpen
     public void onOpen(Session session) {
-        sessions.add(session);
+        sessions.put(session, session);
     }
     
     @ConsumeEvent("TODO_ADDED")               
@@ -45,7 +46,7 @@ public class AuditLogSocket {
     }
     
     private void log(AuditLogEntry entry){
-        sessions.forEach(s -> {
+        sessions.keySet().forEach(s -> {
             s.getAsyncRemote().sendObject(entry, result -> {
                 if (result.getException() != null) {
                     Log.error("Unable to send message: " + result.getException());
